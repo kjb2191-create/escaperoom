@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>방탈출: 전기 회로의 비밀</title>
+  <style>
+    /* CSS Styles */
+    :root {
+      --primary-color: #4A90E2;
+      --danger-color: #E74C3C;
+      --success-color: #2ECC71;
+      --dark-color: #2C3E50;
+      --text-color: #333;
+    }
+    body {
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #1a1a1a;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      color: var(--text-color);
+      user-select: none;
+    }
+    #app {
+      width: 100%;
+      max-width: 1024px;
+      height: 100vh;
+      max-height: 768px;
+      background: #fff;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    @media (max-width: 1024px) {
+      #app { max-height: 100vh; }
+    }
+    
+    .screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 2rem;
+      text-align: center;
+      width: 100%;
+      height: 100%;
+      box-sizing: border-box;
+      position: absolute;
+      top: 0;
+      left: 0;
+      background-color: #fff;
+      transition: opacity 0.5s ease;
+    }
+    .hidden { display: none !important; }
+    
+    /* 시작, 종료 화면 */
+    #screen-start {
+      background: linear-gradient(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.8)), url('images/intro.png') no-repeat center center;
+      background-size: cover;
+      z-index: 10;
+    }
+    #screen-end {
+      background: linear-gradient(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.8)), url('images/outro.png') no-repeat center center;
+      background-size: cover;
+      z-index: 10;
+    }
+    h1 { font-size: 3rem; margin-bottom: 1rem; word-break: keep-all; }
+    p { font-size: 1.5rem; margin-bottom: 2rem; word-break: keep-all; }
+    input[type="text"] {
+      font-size: 1.8rem; padding: 1rem; width: 80%; max-width: 400px;
+      border: 3px solid #ccc; border-radius: 12px; margin-bottom: 2rem; text-align: center;
+    }
+    .btn {
+      font-size: 1.8rem; padding: 1rem 2.5rem; border: none; border-radius: 15px;
+      cursor: pointer; font-weight: bold; transition: all 0.2s;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.2); margin: 0.5rem;
+    }
+    .btn:active { transform: translateY(3px); box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+    .primary-btn { background-color: var(--primary-color); color: white; }
+    .danger-btn { background-color: var(--danger-color); color: white; }
+    .success-btn { background-color: var(--success-color); color: white; }
+    .secondary-btn { background-color: #95A5A6; color: white; }
+    
+    /* 1인칭 방 화면 */
+    #screen-room {
+      padding: 0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      position: relative;
+    }
+    .mission-board {
+      position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.7); color: white; padding: 1rem 2rem;
+      border-radius: 12px; font-size: 1.5rem; font-weight: bold;
+      border: 2px solid rgba(255,255,255,0.3); z-index: 5;
+      text-shadow: 1px 1px 2px black; width: 90%; max-width: 600px;
+    }
+
+    .spot-indicator {
+      position: absolute; width: 50px; height: 50px;
+      background: rgba(255, 255, 255, 0.8); border: 3px solid var(--primary-color);
+      border-radius: 50%; display: flex; justify-content: center; align-items: center;
+      font-size: 24px; cursor: pointer; box-shadow: 0 0 15px rgba(0,0,0,0.5);
+      transform: translate(-50%, -50%); animation: pulse 2s infinite; z-index: 2;
+    }
+    .spot-indicator:hover {
+      background: var(--primary-color); color: white; transform: translate(-50%, -50%) scale(1.1);
+    }
+    .spot-indicator.found {
+      background: rgba(100,100,100,0.5); border-color: #555; cursor: not-allowed;
+      animation: none; opacity: 0.5;
+    }
+    .spot-label {
+      position: absolute; top: -30px; background: rgba(0,0,0,0.7); color: white;
+      padding: 5px 10px; border-radius: 5px; font-size: 1rem; white-space: nowrap; pointer-events: none;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(74, 144, 226, 0.7); }
+      70% { box-shadow: 0 0 0 15px rgba(74, 144, 226, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(74, 144, 226, 0); }
+    }
+
+    /* 하단 인벤토리 बा */
+    .bottom-bar {
+      position: absolute; bottom: 0; left: 0; width: 100%;
+      background: rgba(44, 62, 80, 0.9); padding: 15px; box-sizing: border-box;
+      display: flex; justify-content: space-between; align-items: center;
+      z-index: 5; border-top: 3px solid var(--primary-color);
+    }
+    .inventory-area { display: flex; align-items: center; color: white; font-size: 1.2rem; font-weight: bold; }
+    .inventory-items { display: flex; gap: 10px; margin-left: 15px; }
+    
+    /* 아이템 아이콘 스타일 */
+    .item-icon {
+      width: 40px; height: 40px;
+      background-color: white; border: 2px solid #ccc; border-radius: 8px;
+      object-fit: contain; padding: 2px;
+    }
+
+    /* 모달 조립대 */
+    .modal {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.85); display: flex; justify-content: center;
+      align-items: center; z-index: 100;
+    }
+    .modal-content {
+      background: #f0f3f5; padding: 2rem; border-radius: 20px;
+      width: 95%; max-width: 800px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      display: flex; flex-direction: column; gap: 1.5rem;
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 2px solid #ddd; padding-bottom: 10px;
+    }
+    .modal-header h3 { margin: 0; font-size: 2rem; color: var(--dark-color); }
+    
+    .workbench-container { display: flex; gap: 20px; }
+    @media (max-width: 600px) { .workbench-container { flex-direction: column; } }
+    
+    .box-area {
+      flex: 1; border-radius: 12px; padding: 1.5rem; min-height: 200px;
+      display: flex; flex-direction: column;
+    }
+    /* 인벤토리 박스 */
+    .inv-box {
+      background: white; border: 3px dashed #bdc3c7;
+    }
+    /* 배치도(작업대) 박스 - 청사진 느낌 */
+    .work-box {
+      background-color: #2980b9; 
+      background-image: linear-gradient(rgba(255,255,255,0.2) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.2) 1px, transparent 1px);
+      background-size: 20px 20px;
+      border: 3px solid #34495e;
+      color: white;
+    }
+    .box-title { font-size: 1.2rem; font-weight: bold; margin-bottom: 15px; text-align: center; }
+    .work-box .box-title { color: white; text-shadow: 1px 1px 2px black; }
+    .inv-box .box-title { color: #7f8c8d; }
+
+    /* 드래그 앤 드롭 아이템 영역 */
+    .parts-grid {
+      display: flex; flex-wrap: wrap; gap: 15px; justify-content: center;
+      flex: 1; align-items: center; min-height: 100px;
+    }
+    
+    .draggable-item {
+      width: 60px; height: 60px;
+      background-color: white; border: 2px solid #333; border-radius: 10px;
+      object-fit: contain; cursor: grab; padding: 5px; box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+      transition: transform 0.2s;
+    }
+    .draggable-item:active { cursor: grabbing; transform: scale(1.1); }
+    .draggable-item.selected { border: 4px solid var(--primary-color); transform: scale(1.1); } /* 모바일 클릭 선택용 */
+
+    .dropzone {
+      border: 2px dashed rgba(255,255,255,0.5);
+      border-radius: 10px;
+      min-height: 100px;
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      justify-content: center;
+      align-items: center;
+      padding: 10px;
+    }
+    .dropzone.dragover { background: rgba(255,255,255,0.3); border-color: white; }
+
+    .circuit-slot {
+      position: absolute;
+      width: 70px; height: 70px;
+      border: 3px dashed rgba(255,255,255,0.7);
+      border-radius: 10px;
+      display: flex; justify-content: center; align-items: center;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.2);
+    }
+    .circuit-slot .slot-text {
+      position: absolute; font-size: 0.8rem; color: #eee; text-align: center; pointer-events: none;
+    }
+
+    .connection-selector { background: white; padding: 1.5rem; border-radius: 12px; border: 2px solid #ddd; text-align: center; }
+    .connection-options { display: flex; justify-content: center; gap: 15px; margin-top: 15px; }
+    .conn-btn {
+      flex: 1; padding: 15px; font-size: 1.2rem; font-weight: bold; background: #fff;
+      border: 3px solid #bdc3c7; border-radius: 10px; cursor: pointer; color: #7f8c8d; transition: all 0.2s;
+    }
+    .conn-btn.selected { border-color: var(--primary-color); background: #eaf2f8; color: var(--primary-color); }
+    .test-area { text-align: center; margin-top: 10px; }
+
+    #toast {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.8); color: white; padding: 20px 40px; border-radius: 15px;
+      font-size: 1.5rem; font-weight: bold; z-index: 200; opacity: 0; pointer-events: none;
+      transition: opacity 0.3s; text-align: center; box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+    }
+
+    #leaderboard { list-style: none; padding: 0; width: 100%; max-width: 500px; margin: 0 auto 2rem auto; text-align: left; }
+    #leaderboard li {
+      font-size: 1.4rem; background: #fff; margin-bottom: 0.5rem; padding: 1rem 1.5rem;
+      border-radius: 10px; display: flex; justify-content: space-between; border-left: 5px solid var(--primary-color);
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    #loading-overlay {
+      position: absolute; top:0; left:0; width:100%; height:100%;
+      background: rgba(255,255,255,0.9); display: flex; flex-direction: column;
+      justify-content: center; align-items: center; z-index: 300;
+    }
+    .spinner {
+      border: 8px solid #f3f3f3; border-top: 8px solid var(--primary-color);
+      border-radius: 50%; width: 60px; height: 60px; animation: spin 1s linear infinite; margin-bottom: 1rem;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="app">
+    <!-- 시작 화면 -->
+    <div id="screen-start" class="screen">
+      <h1>💡 전기 회로 방탈출</h1>
+      <p style="color: var(--danger-color); font-weight: bold;">※ 실명이 아닌 별명을 입력해주세요.</p>
+      <input type="text" id="nickname-input" placeholder="여기에 별명을 입력하세요" autocomplete="off" />
+      <button id="btn-start" class="btn primary-btn">게임 시작</button>
+    </div>
+
+    <!-- 방 화면 -->
+    <div id="screen-room" class="screen hidden">
+      <div class="mission-board" id="mission-board">목표: </div>
+      <div id="hiding-spots-container"></div>
+      
+      <div class="bottom-bar">
+        <div class="inventory-area">
+          가방:
+          <div class="inventory-items" id="inventory-ui"></div>
+        </div>
+        <button id="btn-door" class="btn danger-btn" style="font-size: 1.2rem;">🛠️ 조립대 열기</button>
+      </div>
+    </div>
+
+    <!-- 조립 작업대 모달 -->
+    <div id="modal-assembly" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>⚡ 회로 배치도</h3>
+          <button id="btn-close-modal" class="btn secondary-btn" style="font-size: 1rem; padding: 0.5rem 1rem;">닫기</button>
+        </div>
+        <p style="font-size: 1.1rem; margin: 0; color: #555;">
+          인벤토리의 부품을 배치도에 <strong>드래그(또는 클릭 후 터치)</strong>하여 올리고 연결 방식을 선택하세요.
+        </p>
+
+        <div class="workbench-container">
+          <!-- 인벤토리 -->
+          <div class="box-area inv-box" ondrop="drop(event, 'inventory')" ondragover="allowDrop(event)">
+            <div class="box-title">🎒 내 가방</div>
+            <div class="parts-grid dropzone" id="assembly-inventory"></div>
+          </div>
+          <!-- 조립도 -->
+          <div class="box-area work-box" ondrop="drop(event, 'workbench')" ondragover="allowDrop(event)">
+            <div class="box-title">🗺️ 배치도 (퍼즐처럼 모양에 맞춰 끌어다 놓으세요)</div>
+            <div id="assembly-workbench" style="position: relative; min-height: 300px; width: 100%;"></div>
+          </div>
+        </div>
+
+        <div class="connection-selector">
+          <div class="box-title" style="color: #333;">🔗 회로 연결 방식</div>
+          <div class="connection-options">
+            <button class="conn-btn" data-conn="단일연결">단일연결</button>
+            <button class="conn-btn" data-conn="직렬연결">직렬연결</button>
+            <button class="conn-btn" data-conn="병렬연결">병렬연결</button>
+          </div>
+        </div>
+        <div class="test-area">
+          <button id="btn-test-circuit" class="btn primary-btn" style="width: 100%; padding: 1rem;">🔌 전원 켜기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 알림 -->
+    <div id="toast">메시지</div>
+
+    <!-- 종료 화면 -->
+    <div id="screen-end" class="screen hidden">
+      <h1>🎉 축하합니다! 🎉</h1>
+      <h2 id="final-time-display" style="color: var(--primary-color);">나의 기록: --초</h2>
+      <div style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+        <h3 style="font-size: 1.8rem;">🏆 명예의 전당 (Top 5)</h3>
+        <ul id="leaderboard"><li>기록을 불러오는 중...</li></ul>
+      </div>
+      <button id="btn-restart" class="btn success-btn">처음으로 돌아가기</button>
+    </div>
+
+    <div id="loading-overlay" class="hidden"><div class="spinner"></div></div>
+  </div>
+
+  <script type="module">
+    // ==========================================
+    // 1. 아이템 이미지 및 게임 설정
+    // ==========================================
+    const itemImages = {
+      "전지": "images/battery_icon_1785042633952.jpg",
+      "전선": "images/wire_icon_1785042660155.jpg",
+      "전구": "images/bulb_icon_1785042651760.jpg",
+      "지우개": "images/eraser_icon_1785042673296.jpg",
+      "연필": "images/pencil_icon_1785043191052.jpg",
+      "자석": "images/magnet_icon_1785043199006.jpg"
+    };
+
+    const circuitLayouts = {
+      "단일연결": [
+        { id: "slot-bulb1", type: "전구", top: "15%", left: "50%" },
+        { id: "slot-wire1", type: "전선", top: "50%", left: "25%" },
+        { id: "slot-wire2", type: "전선", top: "50%", left: "75%" },
+        { id: "slot-bat1", type: "전지", top: "85%", left: "50%" }
+      ],
+      "직렬연결": [
+        { id: "slot-bulb1", type: "전구", top: "15%", left: "50%" },
+        { id: "slot-wire1", type: "전선", top: "50%", left: "15%" },
+        { id: "slot-wire2", type: "전선", top: "50%", left: "85%" },
+        { id: "slot-bat1", type: "전지", top: "85%", left: "35%" },
+        { id: "slot-bat2", type: "전지", top: "85%", left: "65%" }
+      ],
+      "병렬연결": [
+        { id: "slot-bulb1", type: "전구", top: "15%", left: "50%" },
+        { id: "slot-wire1", type: "전선", top: "50%", left: "25%" },
+        { id: "slot-wire2", type: "전선", top: "50%", left: "75%" },
+        { id: "slot-bat1", type: "전지", top: "65%", left: "50%" },
+        { id: "slot-bat2", type: "전지", top: "95%", left: "50%" }
+      ]
+    };
+
+    const gameConfig = [
+      {
+        roomId: 1,
+        themeName: "아빠 방",
+        bgImage: "images/room1.png", 
+        missionText: "1단계: 아빠: 단일연결로 전지를 연결한 회로도를 만들어야 나갈 수 있다...",
+        successMessage: "아빠... 이게 무슨...",
+        hidingSpots: [
+          { name: "가죽 소파", item: "전지", top: "70%", left: "30%" },
+          { name: "책상 위", item: "전선", top: "55%", left: "45%" },
+          { name: "액자 뒤", item: "전선", top: "25%", left: "60%" },
+          { name: "책장 중앙", item: "전구", top: "40%", left: "70%" },
+          { name: "노트북 옆", item: "지우개", top: "65%", left: "85%" },
+          { name: "서랍장", item: "자석", top: "80%", left: "50%" },
+          { name: "스탠드 조명", item: null, top: "50%", left: "15%" }
+        ],
+        requiredItems: ["전지", "전선", "전선", "전구"],
+        requiredConnection: "단일연결",
+        failureMessage: "전구에 불을 켜려면 전지 1개와 전선 2개, 전구가 모양에 맞게 배치되어야 해!"
+      },
+      {
+        roomId: 2,
+        themeName: "어두운 교실",
+        bgImage: "images/room2.png",
+        missionText: "2단계: 어두운 교실에서 탈출해야해! 전구는 하나라 가장 밝게 연결할 수 있는 방법으로 회로도를 만들어야 나가는 문이 보이겠어!",
+        successMessage: "선생님... 교실에 알전구가 무슨.....",
+        hidingSpots: [
+          { name: "선생님 교탁", item: "전지", top: "60%", left: "50%" },
+          { name: "학생 책상", item: "전지", top: "75%", left: "25%" },
+          { name: "칠판 앞", item: "전선", top: "45%", left: "70%" },
+          { name: "창틀", item: "전선", top: "50%", left: "10%" },
+          { name: "지구본 옆", item: "전구", top: "50%", left: "85%" },
+          { name: "사물함", item: "지우개", top: "80%", left: "10%" },
+          { name: "분필통", item: "연필", top: "65%", left: "40%" },
+          { name: "게시판", item: null, top: "30%", left: "30%" }
+        ],
+        requiredItems: ["전지", "전지", "전선", "전선", "전구"],
+        requiredConnection: "직렬연결",
+        failureMessage: "가장 밝은 빛을 내려면 직렬연결을 해야해. 올바른 위치에 각 부품을 배치하자!"
+      },
+      {
+        roomId: 3,
+        themeName: "동생방",
+        bgImage: "images/room3.png",
+        missionText: "3단계: 이런 여기는 우리 동생방이야! 뭐?! 병렬로 전지를 연결해야 탈출할 수 있다구?!",
+        successMessage: "도대체 나도 헷갈리는 병렬연결을 동생이?... 이게 무슨...",
+        hidingSpots: [
+          { name: "장난감 상자", item: "전지", top: "75%", left: "20%" },
+          { name: "침대 위", item: "전지", top: "80%", left: "80%" },
+          { name: "책상 서랍", item: "전선", top: "55%", left: "45%" },
+          { name: "의자 위", item: "전선", top: "60%", left: "70%" },
+          { name: "벽장 속", item: "전구", top: "40%", left: "15%" },
+          { name: "책갈피", item: "연필", top: "65%", left: "30%" },
+          { name: "서랍장 위", item: "자석", top: "70%", left: "60%" },
+          { name: "카펫 밑", item: null, top: "85%", left: "50%" }
+        ],
+        requiredItems: ["전지", "전지", "전선", "전선", "전구"],
+        requiredConnection: "병렬연결",
+        failureMessage: "동생의 함정이야! 전지 2개를 병렬로 묶고 빈칸에 알맞은 부품을 넣어야 해!"
+      }
+    ];
+
+    // ==========================================
+    // 2. Firebase
+    // ==========================================
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+   const firebaseConfig = {
+    apiKey: "AIzaSyDOe6T-o8Ak_TnQsgKYtNzXiIqZbH8jwXQ",
+    authDomain: "gen-lang-client-0217465239.firebaseapp.com",
+    projectId: "gen-lang-client-0217465239",
+    storageBucket: "gen-lang-client-0217465239.firebasestorage.app",
+    messagingSenderId: "880016728535",
+    appId: "1:880016728535:web:a44d23a16ba5def0c2ab92"
+  };
+
+    // ==========================================
+    // 3. 상태 변수
+    // ==========================================
+    let nickname = "";
+    let currentRoomIndex = 0;
+    let totalStartTime = 0;
+    let roomStartTime = 0;
+    let roomTimes = [];
+    
+    // 획득한 아이템을 고유 ID로 관리 (중복 아이템 처리를 위해)
+    let myInventory = []; // [{ id: 'item_1', type: '전지' }, ...]
+    let selectedConnection = null;
+    let clickSelectedElement = null; // 모바일 클릭 앤 드롭용
+
+    // DOM
+    const screenStart = document.getElementById('screen-start');
+    const screenRoom = document.getElementById('screen-room');
+    const screenEnd = document.getElementById('screen-end');
+    const modalAssembly = document.getElementById('modal-assembly');
+    
+    // 이벤트 등록
+    document.getElementById('btn-start').addEventListener('click', startGame);
+    document.getElementById('btn-door').addEventListener('click', openAssemblyModal);
+    document.getElementById('btn-close-modal').addEventListener('click', () => modalAssembly.classList.add('hidden'));
+    document.getElementById('btn-restart').addEventListener('click', () => location.reload());
+    document.getElementById('btn-test-circuit').addEventListener('click', runCircuitTest);
+
+    const connBtns = document.querySelectorAll('.conn-btn');
+    connBtns.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        connBtns.forEach(b => b.classList.remove('selected'));
+        e.target.classList.add('selected');
+        selectedConnection = e.target.getAttribute('data-conn');
+      });
+    });
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.innerText = msg;
+      toast.style.opacity = 1;
+      setTimeout(() => { toast.style.opacity = 0; }, 2500);
+    }
+
+    function startGame() {
+      const name = document.getElementById('nickname-input').value.trim();
+      if (!name) return showToast("별명을 입력해주세요!");
+      nickname = name;
+      currentRoomIndex = 0;
+      roomTimes = [];
+      totalStartTime = Date.now();
+      switchScreen(screenRoom);
+      loadRoom(currentRoomIndex);
+    }
+
+    function switchScreen(target) {
+      [screenStart, screenRoom, screenEnd].forEach(s => s.classList.add('hidden'));
+      target.classList.remove('hidden');
+    }
+
+    function loadRoom(index) {
+      const room = gameConfig[index];
+      roomStartTime = Date.now();
+      myInventory = [];
+      updateBottomInventory();
+      
+      screenRoom.style.backgroundImage = `url('${room.bgImage}')`;
+      document.getElementById('mission-board').innerText = `${index + 1}단계: ${room.missionText}`;
+      
+      const spotsContainer = document.getElementById('hiding-spots-container');
+      spotsContainer.innerHTML = '';
+      
+      room.hidingSpots.forEach((spot, idx) => {
+        const div = document.createElement('div');
+        div.className = 'spot-indicator';
+        div.style.top = spot.top; div.style.left = spot.left;
+        div.innerHTML = `🔍<span class="spot-label">${spot.name}</span>`;
+        
+        div.onclick = () => {
+          if(div.classList.contains('found')) return;
+          div.classList.add('found');
+          
+          if(spot.item) {
+            myInventory.push({ id: `item_${index}_${idx}`, type: spot.item });
+            showToast(`[${spot.item}] 획득!`);
+            updateBottomInventory();
+          } else {
+            showToast("아무것도 없네...");
+          }
+        };
+        spotsContainer.appendChild(div);
+      });
+    }
+
+    function updateBottomInventory() {
+      const ui = document.getElementById('inventory-ui');
+      ui.innerHTML = '';
+      myInventory.forEach(item => {
+        const img = document.createElement('img');
+        img.src = itemImages[item.type];
+        img.className = 'item-icon';
+        img.title = item.type;
+        ui.appendChild(img);
+      });
+    }
+
+    // ==========================================
+    // 4. 드래그 앤 드롭 및 모달 로직
+    // ==========================================
+    function openAssemblyModal() {
+      const asmInv = document.getElementById('assembly-inventory');
+      const asmWork = document.getElementById('assembly-workbench');
+      asmInv.innerHTML = ''; asmWork.innerHTML = '';
+      selectedConnection = null;
+      connBtns.forEach(b => b.classList.remove('selected'));
+      clickSelectedElement = null;
+      
+      const room = gameConfig[currentRoomIndex];
+      const layout = circuitLayouts[room.requiredConnection];
+      
+      // 배치도(Blueprint) 슬롯 렌더링
+      layout.forEach(slot => {
+        const div = document.createElement('div');
+        div.className = 'circuit-slot dropzone';
+        div.style.top = slot.top;
+        div.style.left = slot.left;
+        div.dataset.accept = slot.type;
+        div.innerHTML = `<span class="slot-text">?</span>`;
+        // 클릭으로 넣기 이벤트 지원
+        div.addEventListener('click', (ev) => {
+          if (clickSelectedElement) {
+            if (div.querySelectorAll('.draggable-item').length > 0) {
+              showToast("이미 부품이 있는 자리입니다.");
+              return;
+            }
+            div.appendChild(clickSelectedElement);
+            clickSelectedElement.classList.remove('selected');
+            clickSelectedElement = null;
+          }
+        });
+        
+        asmWork.appendChild(div);
+      });
+      
+      // 인벤토리 렌더링
+      myInventory.forEach(item => {
+        const img = document.createElement('img');
+        img.src = itemImages[item.type];
+        img.className = 'draggable-item';
+        img.id = item.id;
+        img.dataset.type = item.type;
+        img.draggable = true;
+        
+        img.addEventListener('dragstart', dragStart);
+        img.addEventListener('click', itemClick);
+        
+        asmInv.appendChild(img);
+      });
+      modalAssembly.classList.remove('hidden');
+    }
+
+    // [드래그 앤 드롭 이벤트 핸들러] - 전역 접근을 위해 window에 할당
+    window.allowDrop = function(ev) {
+      ev.preventDefault();
+      ev.currentTarget.querySelector('.dropzone').classList.add('dragover');
+    }
+    
+    function dragStart(ev) {
+      ev.dataTransfer.setData("text", ev.target.id);
+    }
+    
+    window.drop = function(ev, targetType) {
+      ev.preventDefault();
+      document.querySelectorAll('.dropzone').forEach(d => d.classList.remove('dragover'));
+      
+      let dropzone = ev.target;
+      if (!dropzone.classList.contains('dropzone')) dropzone = dropzone.closest('.dropzone');
+      if (!dropzone) return;
+      
+      // 이미 슬롯에 다른 부품이 있다면 거부
+      if (dropzone.classList.contains('circuit-slot') && dropzone.querySelectorAll('.draggable-item').length > 0) {
+        showToast("이미 부품이 있는 자리입니다.");
+        return;
+      }
+      
+      const data = ev.dataTransfer.getData("text");
+      if(data) {
+        const el = document.getElementById(data);
+        if(el) dropzone.appendChild(el);
+      } else if (clickSelectedElement) {
+        dropzone.appendChild(clickSelectedElement);
+        clickSelectedElement.classList.remove('selected');
+        clickSelectedElement = null;
+      }
+    }
+
+    // [모바일용 클릭 앤 탭 로직]
+    function itemClick(ev) {
+      if(clickSelectedElement) {
+        clickSelectedElement.classList.remove('selected');
+      }
+      clickSelectedElement = ev.target;
+      clickSelectedElement.classList.add('selected');
+      showToast("부품 선택됨! 배치할 영역을 클릭하세요.");
+    }
+    
+    // 모바일 클릭으로 놓기 (box-area 전체에 클릭 이벤트 추가)
+    document.querySelectorAll('.box-area').forEach(box => {
+      box.addEventListener('click', (ev) => {
+        if(clickSelectedElement && ev.currentTarget.contains(ev.target) && ev.target !== clickSelectedElement) {
+          const dropzone = ev.currentTarget.querySelector('.dropzone');
+          dropzone.appendChild(clickSelectedElement);
+          clickSelectedElement.classList.remove('selected');
+          clickSelectedElement = null;
+        }
+      });
+    });
+
+    // ==========================================
+    // 5. 검증 로직
+    // ==========================================
+    function runCircuitTest() {
+      const room = gameConfig[currentRoomIndex];
+      const slots = document.querySelectorAll('.circuit-slot');
+      
+      let isAllCorrect = true;
+      let hasTrap = false;
+      let emptyCount = 0;
+
+      slots.forEach(slot => {
+        const item = slot.querySelector('.draggable-item');
+        if (!item) {
+          emptyCount++;
+          isAllCorrect = false;
+        } else {
+          const itemType = item.dataset.type;
+          if (["지우개", "연필", "자석"].includes(itemType)) hasTrap = true;
+          if (itemType !== slot.dataset.accept) isAllCorrect = false;
+        }
+      });
+
+      if (hasTrap) return showToast("오류 발생! 회로에 불순물이 섞여있습니다!");
+      if (emptyCount > 0) return showToast("빈 자리가 있습니다. 부품을 모두 채워주세요.");
+      if (!isAllCorrect) return showToast("부품이 올바른 위치에 배치되지 않았습니다. 역할을 다시 확인하세요.");
+      
+      // 연결 방식 확인
+      if (!selectedConnection) return showToast("아래에서 회로 연결 방식을 선택해주세요!");
+      
+      if (selectedConnection === room.requiredConnection) {
+        modalAssembly.classList.add('hidden');
+        const timeTaken = Date.now() - roomStartTime;
+        roomTimes.push(timeTaken);
+        
+        showToast(`💡 불이 들어오며 문이 열렸습니다! (${(timeTaken/1000).toFixed(1)}초)`);
+        
+        setTimeout(() => {
+          alert(`[탈출 성공]\n\n${room.successMessage}`);
+          currentRoomIndex++;
+          if (currentRoomIndex < gameConfig.length) loadRoom(currentRoomIndex);
+          else endGame();
+        }, 1500);
+      } else {
+        alert(`❌ 연결 방식이 틀렸습니다.\n\n힌트: ${room.failureMessage}`);
+      }
+    }
+
+    function checkArraysMatch(arr1, arr2) {
+      if(arr1.length !== arr2.length) return false;
+      let temp = [...arr2];
+      for(let item of arr1) {
+        let idx = temp.indexOf(item);
+        if(idx === -1) return false;
+        temp.splice(idx, 1);
+      }
+      return true;
+    }
+
+    // ==========================================
+    // 6. 결과 기록 저장
+    // ==========================================
+    async function endGame() {
+      const totalTimeMs = Date.now() - totalStartTime;
+      const totalTimeSec = (totalTimeMs / 1000).toFixed(1);
+      
+      switchScreen(screenEnd);
+      document.getElementById('final-time-display').innerText = `나의 탈출 기록: ${totalTimeSec}초`;
+      
+      const leaderboardUI = document.getElementById('leaderboard');
+      if (!isFirebaseReady) {
+        leaderboardUI.innerHTML = '<li>Firebase가 설정되지 않아 순위를 불러올 수 없습니다.</li>';
+        return;
+      }
+
+      document.getElementById('loading-overlay').classList.remove('hidden');
+      try {
+        await addDoc(collection(db, "escape_records"), {
+          nickname: nickname, totalTime: totalTimeMs,
+          room1Time: roomTimes[0] || 0, room2Time: roomTimes[1] || 0, room3Time: roomTimes[2] || 0,
+          completedAt: serverTimestamp()
+        });
+
+        const q = query(collection(db, "escape_records"), orderBy("totalTime", "asc"), limit(5));
+        const qs = await getDocs(q);
+        leaderboardUI.innerHTML = ''; let rank = 1;
+        qs.forEach((doc) => {
+          const d = doc.data(); const tSec = (d.totalTime / 1000).toFixed(1);
+          const li = document.createElement('li');
+          if (d.nickname === nickname && d.totalTime === totalTimeMs) {
+            li.style.backgroundColor = "#fff3cd"; li.innerHTML = `<strong>${rank}위: ${d.nickname} (${tSec}초) - ✨나✨</strong>`;
+          } else { li.innerText = `${rank}위: ${d.nickname} (${tSec}초)`; }
+          leaderboardUI.appendChild(li); rank++;
+        });
+      } catch (err) {
+        console.error("데이터 오류:", err);
+      } finally {
+        document.getElementById('loading-overlay').classList.add('hidden');
+      }
+    }
+  </script>
+</body>
+</html>
